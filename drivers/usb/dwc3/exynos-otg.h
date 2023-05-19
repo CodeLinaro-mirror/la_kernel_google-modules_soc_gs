@@ -9,12 +9,13 @@
 
 #ifndef __LINUX_USB_DWC3_OTG_H
 #define __LINUX_USB_DWC3_OTG_H
-#include <linux/pm_wakeup.h>
-#include <linux/usb/otg-fsm.h>
 #include <linux/pm_qos.h>
-#include <soc/google/exynos_pm_qos.h>
+#include <linux/pm_wakeup.h>
 #include <linux/power_supply.h>
-#include "dwc3-exynos.h"
+#include <linux/usb/dwc3-exynos.h>
+#include <linux/usb/otg-fsm.h>
+
+#include <soc/google/exynos_pm_qos.h>
 
 struct dwc3_ext_otg_ops {
 	int	(*setup)(struct device *dev, struct otg_fsm *fsm);
@@ -119,6 +120,7 @@ int dwc3_otg_start(struct dwc3 *dwc, struct dwc3_exynos *exynos);
 void dwc3_otg_stop(struct dwc3 *dwc, struct dwc3_exynos *exynos);
 int dwc3_otg_usb_recovery_reconn(struct dwc3_exynos *exynos);
 bool dwc3_otg_check_usb_suspend(struct dwc3_exynos *exynos);
+bool dwc3_otg_check_usb_activity(struct dwc3_exynos *exynos);
 
 extern void __iomem *phycon_base_addr;
 extern int exynos_usbdrd_pipe3_enable(struct phy *phy);

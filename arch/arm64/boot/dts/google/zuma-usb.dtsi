@@ -108,7 +108,6 @@
 		#size-cells = <1>;
 		ranges;
 		status = "okay";
-		/* TODO - waiting power domain SW is ready */
 		//power-domains = <&pd_hsi0>;
 		samsung,sysreg-hsi0 = <&sysreg_hsi0>;
 
@@ -118,8 +117,8 @@
 		is_not_vbus_pad = <1>;
 		usb_host_device_timeout = <200>;
 		enable_sprs_transfer = <1>;
+		s2mpus = <&s2mpu_s0_hsi0>;
 
-		usb3-lpm-capable;
 		samsung,no-extra-delay;
 		xhci_l2_support = <1>;
 
@@ -141,13 +140,13 @@
 			direct-usb-access;
 
 			maximum-speed = "super-speed-plus";
-			usb3-lpm-capable;
 			usb-psy-name = "usb";
 			snps,quirk-frame-length-adjustment = <0x20>;
 
-			snps,usb3_lpm_capable;
 			snps,has-lpm-erratum;
 			snps,lpm-nyet-threshold = <0>;
+
+			snps,usb2-gadget-lpm-disable;
 
 			/*
 			 * dis-u2-freeclk-exists-quirk, dis_u2_susphy_quirk are alternative.
@@ -225,11 +224,6 @@
 		//hs_tune_param = <&usb_hs_tune>;
 		ss_tune_param = <&usb_ss_tune>;
 		//extcon = <&max77759tcpc>;
-
-		//vdd_hsi-supply = <&m_ldo7_reg>;
-		//vdd085-supply = <&m_ldo8_reg>;
-		//vdd18-supply = <&m_ldo9_reg>;
-		//vdd30-supply = <&m_ldo10_reg>;
 
 		#phy-cells = <1>;
 		ranges;
