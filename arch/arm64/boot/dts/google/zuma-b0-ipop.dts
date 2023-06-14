@@ -41,8 +41,8 @@
 		use-pi-thermal;
 		polling_delay_on = <25>;
 		polling_delay_off = <0>;
-		k_po = <90>;
-		k_pu = <90>;
+		k_po = <68>;
+		k_pu = <68>;
 		k_i = <50>;
 		i_max = <5>;
 		integral_cutoff = <10>;
@@ -83,9 +83,9 @@
 		use-pi-thermal;
 		polling_delay_on = <25>;
 		polling_delay_off = <0>;
-		k_po = <90>;
-		k_pu = <90>;
-		k_i = <50>;
+		k_po = <36>;
+		k_pu = <36>;
+		k_i = <58>;
 		i_max = <5>;
 		integral_cutoff = <20>;
 		sustainable_power = <1000>;
@@ -119,9 +119,9 @@
 		use-pi-thermal;
 		polling_delay_on = <50>;
 		polling_delay_off = <0>;
-		k_po = <90>;
-		k_pu = <90>;
-		k_i = <50>;
+		k_po = <60>;
+		k_pu = <60>;
+		k_i = <20>;
 		i_max = <5>;
 		integral_cutoff = <20>;
 		sustainable_power = <200>;
@@ -620,14 +620,14 @@
 	profiles =
 		"default
 			cpu0 {
-			324000 35 18
-			610000 65 36
-			820000 88 47
-			955000 102 60
-			1098000 118 76
-			1197000 128 89
-			1328000 142 106
-			1425000 153 132
+			324000 35 11
+			610000 65 12
+			820000 88 19
+			955000 102 25
+			1098000 118 31
+			1197000 128 37
+			1328000 142 45
+			1425000 153 57
 			1548000 166 155
 			1704000 182 195
 			}
