@@ -61,8 +61,8 @@ static inline bool should_honor_rt_sync(struct rq *rq, struct task_struct *p,
 static inline void rt_task_fits_capacity(struct task_struct *p, int cpu,
 					 bool *fits, bool *fits_original)
 {
-	unsigned long uclamp_min = uclamp_eff_value(p, UCLAMP_MIN);
-	unsigned long uclamp_max = uclamp_eff_value(p, UCLAMP_MAX);
+	unsigned long uclamp_min = uclamp_eff_value_pixel_mod(p, UCLAMP_MIN);
+	unsigned long uclamp_max = uclamp_eff_value_pixel_mod(p, UCLAMP_MAX);
 	unsigned long util = task_util(p);
 
 	if (get_prefer_high_cap(p) && cpu < MID_CAPACITY_CPU) {
@@ -91,6 +91,10 @@ void check_migrate_rt_task(struct rq *rq, struct task_struct *p)
 	if (!p->prio || !rt_task(p))
 		return;
 
+	raw_spin_rq_lock(rq);
+	if (task_on_rq_migrating(p))
+		goto unlock;
+
 	rt_task_fits_capacity(p, cpu_of(rq), &fits, &fits_orig);
 
 	/*
@@ -106,9 +110,11 @@ void check_migrate_rt_task(struct rq *rq, struct task_struct *p)
 		if (push_task) {
 			raw_spin_rq_unlock(rq);
 			stop_one_cpu_nowait(cpu_of(rq), push_cpu_stop, push_task, &rq->push_work);
-			raw_spin_rq_lock(rq);
+			return;
 		}
 	}
+unlock:
+	raw_spin_rq_unlock(rq);
 }
 
 static int find_least_loaded_cpu(struct task_struct *p, struct cpumask *lowest_mask,
@@ -259,10 +265,12 @@ static int find_least_loaded_cpu(struct task_struct *p, struct cpumask *lowest_m
 	rcu_read_unlock();
 
 out:
-	trace_sched_find_least_loaded_cpu(p, get_vendor_group(p), uclamp_eff_value(p, UCLAMP_MIN),
-					  uclamp_eff_value(p, UCLAMP_MAX), get_prefer_high_cap(p),
-					  prev_cpu, best_cpu, *lowest_mask->bits,
-					  *backup_mask->bits);
+	if (trace_sched_find_least_loaded_cpu_enabled())
+		trace_sched_find_least_loaded_cpu(p, get_vendor_group(p),
+						  uclamp_eff_value_pixel_mod(p, UCLAMP_MIN),
+						  uclamp_eff_value_pixel_mod(p, UCLAMP_MAX),
+						  get_prefer_high_cap(p), prev_cpu, best_cpu,
+						  *lowest_mask->bits,  *backup_mask->bits);
 
 	return best_cpu;
 }

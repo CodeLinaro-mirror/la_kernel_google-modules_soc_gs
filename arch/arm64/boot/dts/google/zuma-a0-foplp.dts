@@ -41,6 +41,7 @@
 		integral_cutoff = <10>;
 		sustainable_power = <2000>;
 		control_temp_step = <1000>; // mC per second
+		junction_offset = <0 (-15000) (-15000) (-15000) 0 0 0 0>; // mC
 
 		early_throttle_enable;
 		early_throttle_k_p = <50>;
@@ -83,6 +84,7 @@
 		integral_cutoff = <20>;
 		sustainable_power = <1000>;
 		control_temp_step = <1000>; // mC per second
+		junction_offset = <0 (-15000) (-15000) (-15000) 0 0 0 0>; // mC
 
 		tmu_work_affinity = "0-8";
 
@@ -96,8 +98,8 @@
 
 		use-acpm-mpmm-throttle;
 		mpmm_enable = <0xF>;
-		mpmm_throttle_level = <0x1AA>;
-		mpmm_clr_throttle_level = <0x100>;
+		mpmm_throttle_level = <0x100>;
+		mpmm_clr_throttle_level = <0x1AA>;
 	};
 
 	tmuctrl_2: LITTLE@100A0000 {
@@ -119,6 +121,7 @@
 		integral_cutoff = <20>;
 		sustainable_power = <200>;
 		control_temp_step = <1000>; // mC per second
+		junction_offset = <0 (-10000) (-15000) (-15000) 0 0 0 0>; // mC
 
 		tmu_work_affinity = "0-8";
 
@@ -154,6 +157,7 @@
 		integral_cutoff = <20>;
 		sustainable_power = <200>;
 		control_temp_step = <1000>; // mC per second
+		junction_offset = <0 (-20000) (-20000) (-20000) 0 0 0 0>; // mC
 
 		tmu_work_affinity = "0-8";
 
@@ -170,6 +174,7 @@
 		id = <4>;
 		ect_nouse;
 		#thermal-sensor-cells = <0>;
+		junction_offset = <0 (-20000) (-20000) (-20000) 0 0 0 0>; // mC
 
 		tmu_work_affinity = "0-8";
 	};
@@ -193,6 +198,7 @@
 		integral_cutoff = <20>;
 		sustainable_power = <200>;
 		control_temp_step = <1000>; // mC per second
+		junction_offset = <0 (-20000) (-20000) (-20000) 0 0 0 0>; // mC
 
 		tmu_work_affinity = "0-8";
 
@@ -211,6 +217,7 @@
 		#thermal-sensor-cells = <0>;
 		tmu_work_affinity = "0-8";
 		polling_delay_on = <50>;
+		junction_offset = <0 (-20000) (-20000) (-20000) 0 0 0 0>; // mC
 
 		use-acpm-gov;
 		irq_stepwise_gain = <2>;
@@ -455,7 +462,7 @@
 				isp_alert1: isp-alert1 {
 					temperature = <80000>; /* millicelsius */
 					hysteresis = <5000>; /* millicelsius */
-					type = "active";
+					type = "passive";
 				};
 				isp_alert2: isp-alert2 {
 					temperature = <100000>; /* millicelsius */
@@ -470,17 +477,17 @@
 				isp_alert4: isp-alert4 {
 					temperature = <103000>; /* millicelsius */
 					hysteresis = <103000>; /* 103C to avoid falling edge irq */
-					type = "active";
+					type = "passive";
 				};
 				isp_alert5: isp-alert5 {
 					temperature = <107000>; /* millicelsius */
 					hysteresis = <107000>; /* 107C to avoid falling edge irq */
-					type = "active";
+					type = "passive";
 				};
 				isp_alert6: isp-alert6 {
 					temperature = <108000>; /* millicelsius */
 					hysteresis = <108000>; /* 108C to avoid falling edge irq */
-					type = "active";
+					type = "passive";
 				};
 				isp_hot: isp-hot {
 					temperature = <115000>; /* millicelsius */

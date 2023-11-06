@@ -221,18 +221,48 @@ void s2mpu_update_refcnt(struct device *dev,
 	spin_unlock_irqrestore(&exynos_pcie->s2mpu_refcnt_lock, flags);
 }
 #endif
+
+static void exynos_pcie_mem_copy_epdev(struct exynos_pcie *exynos_pcie)
+{
+	struct device *epdev = &exynos_pcie->ep_pci_dev->dev;
+
+	dev_info(epdev,"COPY ep_dev to PCIe memory struct\n");
+	memcpy(&exynos_pcie->dup_ep_dev, epdev,
+			sizeof(exynos_pcie->dup_ep_dev));
+	exynos_pcie->dup_ep_dev.dma_ops = NULL;
+
+	return;
+}
+
 static void *pcie_dma_alloc_attrs(struct device *dev, size_t size,
 				  dma_addr_t *dma_handle, gfp_t flag,
 				  unsigned long attrs)
 {
 	void *cpu_addr;
 	struct pci_dev *epdev = to_pci_dev_from_dev(dev);
-	int ch_num = pci_domain_nr(epdev->bus);
-	struct exynos_pcie *exynos_pcie = &g_pcie_rc[ch_num];
-	int ret;
+	int ch_num = 0;
+	struct exynos_pcie *exynos_pcie;
+	int ret = 0;
 
-	cpu_addr = dma_alloc_attrs(&fake_dma_dev, size,
+	if (unlikely(dev == NULL)) {
+		pr_err("EP device is NULL!!!\n");
+		return NULL;
+	}
+	ch_num = pci_domain_nr(epdev->bus);
+
+	exynos_pcie = &g_pcie_rc[ch_num];
+
+	/* Some EP device need to copy EP device structure again. */
+	if (exynos_pcie->copy_dup_ep == 0) {
+		memcpy(&exynos_pcie->dup_ep_dev, dev,
+				sizeof(exynos_pcie->dup_ep_dev));
+		exynos_pcie->dup_ep_dev.dma_ops = NULL;
+		exynos_pcie->copy_dup_ep = 1;
+	}
+
+	cpu_addr = dma_alloc_attrs(&exynos_pcie->dup_ep_dev, size,
 				   dma_handle, flag, attrs);
+
 	if (exynos_pcie->s2mpu) {
 		s2mpu_update_refcnt(dev, *dma_handle, size, true, DMA_BIDIRECTIONAL);
 	} else if (exynos_pcie->use_sysmmu && cpu_addr != NULL) {
@@ -240,7 +270,7 @@ static void *pcie_dma_alloc_attrs(struct device *dev, size_t size,
 				DMA_BIDIRECTIONAL, pcie_ch_to_hsi(ch_num));
 		if (ret != 0) {
 			pr_err("Can't map PCIe SysMMU table!\n");
-			dma_free_attrs(&fake_dma_dev, size,
+			dma_free_attrs(&exynos_pcie->dup_ep_dev, size,
 				       cpu_addr, *dma_handle, attrs);
 			return NULL;
 		}
@@ -254,10 +284,18 @@ static void pcie_dma_free_attrs(struct device *dev, size_t size,
 				unsigned long attrs)
 {
 	struct pci_dev *epdev = to_pci_dev_from_dev(dev);
-	int ch_num = pci_domain_nr(epdev->bus);
-	struct exynos_pcie *exynos_pcie = &g_pcie_rc[ch_num];
+	int ch_num = 0;
+	struct exynos_pcie *exynos_pcie;
 
-	dma_free_attrs(&fake_dma_dev, size, cpu_addr, dma_addr, attrs);
+	if (unlikely(dev == NULL)) {
+		pr_err("EP device is NULL!!!\n");
+		return;
+	}
+	ch_num = pci_domain_nr(epdev->bus);
+
+	exynos_pcie = &g_pcie_rc[ch_num];
+
+	dma_free_attrs(&exynos_pcie->dup_ep_dev, size, cpu_addr, dma_addr, attrs);
 	if (exynos_pcie->s2mpu)
 		s2mpu_update_refcnt(dev, dma_addr, size, false, DMA_BIDIRECTIONAL);
 	else if (exynos_pcie->use_sysmmu)
@@ -270,12 +308,20 @@ static dma_addr_t pcie_dma_map_page(struct device *dev, struct page *page,
 				    unsigned long attrs)
 {
 	struct pci_dev *epdev = to_pci_dev_from_dev(dev);
-	int ch_num = pci_domain_nr(epdev->bus);
-	struct exynos_pcie *exynos_pcie = &g_pcie_rc[ch_num];
+	int ch_num = 0;
+	struct exynos_pcie *exynos_pcie;
 	dma_addr_t dma_addr;
-	int ret;
+	int ret = 0;
 
-	dma_addr = dma_map_page_attrs(&fake_dma_dev, page, offset,
+	if (unlikely(dev == NULL)) {
+		pr_err("EP device is NULL!!!\n");
+		return -EINVAL;
+	}
+	ch_num = pci_domain_nr(epdev->bus);
+
+	exynos_pcie = &g_pcie_rc[ch_num];
+
+	dma_addr = dma_map_page_attrs(&exynos_pcie->dup_ep_dev, page, offset,
 				      size, dir, attrs);
 	if (exynos_pcie->s2mpu) {
 		s2mpu_update_refcnt(dev, dma_addr, size, true, dir);
@@ -295,10 +341,18 @@ static void pcie_dma_unmap_page(struct device *dev, dma_addr_t dma_addr,
 				unsigned long attrs)
 {
 	struct pci_dev *epdev = to_pci_dev_from_dev(dev);
-	int ch_num = pci_domain_nr(epdev->bus);
-	struct exynos_pcie *exynos_pcie = &g_pcie_rc[ch_num];
+	int ch_num = 0;
+	struct exynos_pcie *exynos_pcie;
 
-	dma_unmap_page_attrs(&fake_dma_dev, dma_addr, size, dir, attrs);
+	if (unlikely(dev == NULL)) {
+		pr_err("EP device is NULL!!!\n");
+		return;
+	}
+	ch_num = pci_domain_nr(epdev->bus);
+
+	exynos_pcie = &g_pcie_rc[ch_num];
+
+	dma_unmap_page_attrs(&exynos_pcie->dup_ep_dev, dma_addr, size, dir, attrs);
 
 	if (exynos_pcie->s2mpu)
 		s2mpu_update_refcnt(dev, dma_addr, size, false, dir);
@@ -2700,7 +2754,7 @@ void exynos_pcie_rc_resumed_phydown(struct pcie_port *pp)
 		exynos_pcie->phy_ops.phy_all_pwrdn(exynos_pcie, exynos_pcie->ch_num);
 
 	if (exynos_pcie->ch_num == 1) {
-		dev_dbg(dev, "Disable PCIE2 PHY\n");
+		dev_info(dev, "Disable PCIE2 PHY\n");
 		exynos_pcie_ch2_phy_disable(exynos_pcie);
 	}
 
@@ -3141,7 +3195,7 @@ retry:
 	/* set #PERST high */
 	gpio_set_value(exynos_pcie->perst_gpio, 1);
 
-	dev_err(dev, "%s: Set PERST to HIGH, gpio val = %d\n",
+	dev_dbg(dev, "%s: Set PERST to HIGH, gpio val = %d\n",
 		__func__, gpio_get_value(exynos_pcie->perst_gpio));
 
 	usleep_range(exynos_pcie->perst_delay_us,
@@ -3337,9 +3391,9 @@ int exynos_pcie_rc_poweron(int ch_num)
 	struct dw_pcie *pci;
 	struct pcie_port *pp;
 	struct device *dev;
-	u32 val, vendor_id, device_id;
 	int ret;
 	unsigned long flags;
+	u32 val;
 
 	if (!exynos_pcie) {
 		pr_err("%s: ch#%d PCIe device is not loaded\n", __func__, ch_num);
@@ -3353,7 +3407,7 @@ int exynos_pcie_rc_poweron(int ch_num)
 	pp = &pci->pp;
 	dev = pci->dev;
 
-	dev_info(dev, "start poweron, state: %d\n", exynos_pcie->state);
+	dev_dbg(dev, "start poweron, state: %d\n", exynos_pcie->state);
 	logbuffer_log(exynos_pcie->log, "start poweron, state: %d", exynos_pcie->state);
 
 	if (exynos_pcie->state == STATE_LINK_DOWN) {
@@ -3367,6 +3421,15 @@ int exynos_pcie_rc_poweron(int ch_num)
 		ret = exynos_pcie_rc_clock_enable(pp, PCIE_ENABLE_CLOCK);
 		dev_dbg(dev, "pcie clk enable, ret value = %d\n", ret);
 		logbuffer_log(exynos_pcie->log, "pcie clk enable, ret value = %d", ret);
+
+		if (pci_load_saved_state(exynos_pcie->pci_dev,
+					 exynos_pcie->pci_saved_configs)) {
+			logbuffer_logk(exynos_pcie->log, LOGLEVEL_ERR,
+				       "Failed to load pcie state");
+			goto poweron_fail;
+		}
+		dev_dbg(dev, "Restoring PCIe root port state");
+		pci_restore_state(exynos_pcie->pci_dev);
 
 #if IS_ENABLED(CONFIG_CPU_IDLE)
 		if (exynos_pcie->use_sicd) {
@@ -3391,6 +3454,8 @@ int exynos_pcie_rc_poweron(int ch_num)
 
 		pinctrl_select_state(exynos_pcie->pcie_pinctrl,
 				     exynos_pcie->pin_state[PCIE_PIN_ACTIVE]);
+
+		exynos_soc_write(exynos_pcie, 0x15, 0x4000);
 
 		/* phy all power down clear */
 		if (exynos_pcie->phy_ops.phy_all_pwrdn_clear)
@@ -3424,21 +3489,6 @@ int exynos_pcie_rc_poweron(int ch_num)
 
 		dev_dbg(dev, "[%s] exynos_pcie->probe_ok : %d\n", __func__, exynos_pcie->probe_ok);
 		if (!exynos_pcie->probe_ok) {
-			exynos_pcie_rc_rd_own_conf(pp, PCI_VENDOR_ID, 4, &val);
-			vendor_id = val & ID_MASK;
-			device_id = (val >> 16) & ID_MASK;
-
-			exynos_pcie->pci_dev = pci_get_device(vendor_id, device_id, NULL);
-			if (!exynos_pcie->pci_dev) {
-				logbuffer_logk(exynos_pcie->log, LOGLEVEL_ERR,
-					       "Failed to get pci device");
-
-				goto poweron_fail;
-			}
-			dev_dbg(dev, "(%s):ep_pci_device:vendor/device id = 0x%x\n", __func__, val);
-			logbuffer_log(exynos_pcie->log, "ep_pci_device:vendor/device id = 0x%x",
-				      val);
-
 			pci_rescan_bus(exynos_pcie->pci_dev->bus);
 			if (exynos_pcie->use_msi) {
 				ret = exynos_pcie_rc_msi_init(pp);
@@ -3450,17 +3500,11 @@ int exynos_pcie_rc_poweron(int ch_num)
 				}
 			}
 
-			if (pci_save_state(exynos_pcie->pci_dev)) {
-				dev_err(dev, "Failed to save pcie state\n");
-
-				goto poweron_fail;
-			}
-			exynos_pcie->pci_saved_configs =
-				pci_store_saved_state(exynos_pcie->pci_dev);
-
 			exynos_pcie->ep_pci_dev = exynos_pcie_get_pci_dev(&pci->pp);
 
 #if IS_ENABLED(CONFIG_GS_S2MPU) || IS_ENABLED(CONFIG_EXYNOS_PCIE_IOMMU)
+			exynos_pcie_mem_copy_epdev(exynos_pcie);
+
 			if (exynos_pcie->s2mpu || exynos_pcie->use_sysmmu) {
 				if (exynos_pcie->ep_device_type == EP_BCM_WIFI) {
 					set_dma_ops(&exynos_pcie->ep_pci_dev->dev, &pcie_dma_ops);
@@ -3483,19 +3527,21 @@ int exynos_pcie_rc_poweron(int ch_num)
 					return ret;
 				}
 			}
-
-			if (pci_load_saved_state(exynos_pcie->pci_dev,
-						 exynos_pcie->pci_saved_configs)) {
-				logbuffer_logk(exynos_pcie->log, LOGLEVEL_ERR,
-					       "Failed to load pcie state");
-
-				goto poweron_fail;
-			}
-			pci_restore_state(exynos_pcie->pci_dev);
 		}
 	}
 
-	dev_info(dev, "end poweron, state: %d\n", exynos_pcie->state);
+	if(exynos_pcie->ch_num == 0) {
+		/* PLL & BIAS always on
+		 * this is done to provide a more deterministic way to
+		 * turn off the PLLs during L2 entry
+		 */
+		writel(0x300D5, exynos_pcie->phy_pcs_base + 0x150);
+		val = readl(exynos_pcie->phy_pcs_base + 0x150);
+		logbuffer_logk(exynos_pcie->log, LOGLEVEL_INFO,
+			       "pwron: pcs+0x150: %#x", val);
+	}
+
+	dev_dbg(dev, "end poweron, state: %d\n", exynos_pcie->state);
 	logbuffer_log(exynos_pcie->log, "end poweron, state: %d\n", exynos_pcie->state);
 	mutex_unlock(&exynos_pcie->power_onoff_lock);
 
@@ -3516,6 +3562,7 @@ void exynos_pcie_rc_poweroff(int ch_num)
 	struct pcie_port *pp;
 	struct device *dev;
 	unsigned long flags, flags1;
+	struct pci_saved_state *newbackup;
 	u32 val;
 
 	if (!exynos_pcie) {
@@ -3529,7 +3576,7 @@ void exynos_pcie_rc_poweroff(int ch_num)
 	pp = &pci->pp;
 	dev = pci->dev;
 
-	dev_err(dev, "start poweroff, state: %d\n", exynos_pcie->state);
+	dev_dbg(dev, "start poweroff, state: %d\n", exynos_pcie->state);
 	logbuffer_log(exynos_pcie->log, "start poweroff, state: %d", exynos_pcie->state);
 
 	if (exynos_pcie->state == STATE_LINK_UP ||
@@ -3539,6 +3586,16 @@ void exynos_pcie_rc_poweroff(int ch_num)
 		spin_unlock_irqrestore(&exynos_pcie->reg_lock, flags1);
 
 		disable_irq(pp->irq);
+
+		dev_dbg(dev, "Saving PCI state");
+		pci_save_state(exynos_pcie->pci_dev);
+		newbackup = pci_store_saved_state(exynos_pcie->pci_dev);
+		if (newbackup) {
+			kfree(exynos_pcie->pci_saved_configs);
+			exynos_pcie->pci_saved_configs = newbackup;
+		} else {
+			dev_err(dev, "%s: Unable to store saved state\n", __func__);
+		}
 
 		/* disable LINKDOWN irq */
 		if (exynos_pcie->ip_ver == 0x982000) {
@@ -3567,10 +3624,16 @@ void exynos_pcie_rc_poweroff(int ch_num)
 		exynos_elbi_write(exynos_pcie, val, PCIE_STATE_HISTORY_CHECK);
 
 		gpio_set_value(exynos_pcie->perst_gpio, 0);
-		dev_err(dev, "%s: Set PERST to LOW, gpio val = %d\n",
+		dev_dbg(dev, "%s: Set PERST to LOW, gpio val = %d\n",
 			__func__, gpio_get_value(exynos_pcie->perst_gpio));
 		logbuffer_log(exynos_pcie->log, "%s: Set PERST to LOW, gpio val = %d",
 			      __func__, gpio_get_value(exynos_pcie->perst_gpio));
+
+		// level clk switching for stability
+		val = exynos_soc_read(exynos_pcie, 0x4000);
+		val &= ~(0x3);
+		exynos_soc_write(exynos_pcie, val, 0x4000); //sw mode and select osc_clk
+
 
 		/* LTSSM disable */
 		exynos_elbi_write(exynos_pcie, PCIE_ELBI_LTSSM_DISABLE, PCIE_APP_LTSSM_ENABLE);
@@ -3624,7 +3687,7 @@ void exynos_pcie_rc_poweroff(int ch_num)
 		pcie_is_linkup = 0;
 	}
 
-	dev_err(dev, "end poweroff, state: %d\n", exynos_pcie->state);
+	dev_dbg(dev, "end poweroff, state: %d\n", exynos_pcie->state);
 	logbuffer_log(exynos_pcie->log, "end poweroff, state: %d\n", exynos_pcie->state);
 
 	mutex_unlock(&exynos_pcie->power_onoff_lock);
@@ -3798,7 +3861,7 @@ static int exynos_pcie_rc_set_l1ss(int enable, struct pcie_port *pp, int id)
 
 	dev_dbg(dev, "%s:L1SS_START: l1ss_ctrl_id_state = 0x%x\n",
 		__func__, exynos_pcie->l1ss_ctrl_id_state);
-	dev_err(dev, "%s:\tid = 0x%x, enable=%d, exynos_pcie=%pK\n",
+	dev_dbg(dev, "%s:\tid = 0x%x, enable=%d, exynos_pcie=%pK\n",
 		__func__, id, enable, exynos_pcie);
 
 	if (exynos_pcie->state != STATE_LINK_UP || exynos_pcie->atu_ok == 0) {
@@ -4085,7 +4148,7 @@ static int exynos_pcie_rc_set_l1ss(int enable, struct pcie_port *pp, int id)
 
 	spin_unlock_irqrestore(&exynos_pcie->conf_lock, flags);
 
-	dev_err(dev, "%s:L1SS_END(l1ss_ctrl_id_state=0x%x, id=0x%x, enable=%d)\n",
+	dev_dbg(dev, "%s:L1SS_END(l1ss_ctrl_id_state=0x%x, id=0x%x, enable=%d)\n",
 		__func__, exynos_pcie->l1ss_ctrl_id_state, id, enable);
 
 	return 0;
@@ -4116,7 +4179,7 @@ int exynos_pcie_poweron(int ch_num, int spd)
 	struct exynos_pcie *exynos_pcie = &g_pcie_rc[ch_num];
 	struct dw_pcie *pci = exynos_pcie->pci;
 
-	dev_err(pci->dev, "%s requested with link speed GEN%d\n", __func__, spd);
+	dev_dbg(pci->dev, "%s requested with link speed GEN%d\n", __func__, spd);
 	exynos_pcie->max_link_speed = spd;
 
 	return exynos_pcie_rc_poweron(ch_num);
@@ -5018,6 +5081,7 @@ static int exynos_pcie_rc_probe(struct platform_device *pdev)
 	struct device_node *np = pdev->dev.of_node;
 	int ret = 0;
 	int ch_num;
+	u32 val, vendor_id, device_id;
 #if IS_ENABLED(CONFIG_GS_S2MPU)
 	struct device_node *s2mpu_dn;
 #endif
@@ -5169,6 +5233,21 @@ static int exynos_pcie_rc_probe(struct platform_device *pdev)
 	if (ret)
 		goto probe_fail;
 
+	exynos_pcie_rc_rd_own_conf(pp, PCI_VENDOR_ID, 4, &val);
+	vendor_id = val & ID_MASK;
+	device_id = (val >> 16) & ID_MASK;
+
+	exynos_pcie->pci_dev = pci_get_device(vendor_id, device_id, NULL);
+	if (!exynos_pcie->pci_dev) {
+		logbuffer_logk(exynos_pcie->log, LOGLEVEL_ERR,
+			       "Failed to get pci device");
+		goto probe_fail;
+	}
+	dev_dbg(&pdev->dev, "(%s):ep_pci_device:vendor/device id = 0x%x\n", __func__, val);
+	logbuffer_log(exynos_pcie->log, "ep_pci_device:vendor/device id = 0x%x",
+		      val);
+	exynos_pcie->pci_saved_configs = pci_store_saved_state(exynos_pcie->pci_dev);
+
 	if (exynos_pcie->use_cache_coherency)
 		exynos_pcie_rc_set_iocc(pp, 1);
 
@@ -5246,7 +5325,7 @@ static int exynos_pcie_rc_suspend_noirq(struct device *dev)
 
 	logbuffer_log(exynos_pcie->log, "pm_suspend_no_irq called");
 	if (exynos_pcie->state == STATE_LINK_DOWN) {
-		dev_dbg(dev, "PCIe PMU ISOLATION\n");
+		dev_info(dev, "PCIe PMU ISOLATION\n");
 		exynos_pcie_phy_isolation(exynos_pcie, PCIE_PHY_ISOLATION);
 
 		return 0;

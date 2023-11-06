@@ -64,7 +64,7 @@ bool is_shared_i2c_with_stmvl53l1(struct pinctrl *pinctrl)
 	 * device tree or stmvl53l1 probes failed. We don't need to care about
 	 * the shared i2c in these two cases.
 	 */
-	if (shared_i2c_data == NULL || shared_i2c_data->pinctrl == NULL)
+	if (shared_i2c_data == NULL || shared_i2c_data->pinctrl == NULL || pinctrl == NULL)
 		return false;
 
 	return (shared_i2c_data->pinctrl == pinctrl);
@@ -1033,11 +1033,11 @@ static void memory_release(struct kref *kref)
 	kfree(data);
 }
 
-void stmvl53l1_put(void *object)
+int stmvl53l1_put(void *object)
 {
 	struct i2c_data *data = (struct i2c_data *)object;
 
-	kref_put(&data->ref, memory_release);
+	return kref_put(&data->ref, memory_release);
 }
 
 void __exit stmvl53l1_exit_i2c(void *i2c_object)

@@ -46,6 +46,7 @@ exynos-cpupm.ko
 exynos-debug-test.ko
 exynos-dm.ko
 exynos-drm.ko
+exynos-drm-audio.ko
 exynos-ecc-handler.ko
 exynos-hdcp2.ko
 exynos-pd-dbg.ko
@@ -190,6 +191,7 @@ ufs-exynos-gs.ko
 ufs-pixel-fips140.ko
 usb_f_dm.ko
 usb_f_dm1.ko
+usb_f_etr_miu.ko
 usb_f_rndis.ko
 usb_psy.ko
 usbc_cooling_dev.ko
