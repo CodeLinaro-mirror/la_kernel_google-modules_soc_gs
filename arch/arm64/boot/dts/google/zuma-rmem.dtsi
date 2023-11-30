@@ -14,7 +14,7 @@
 
 	bootloader_log {
 		compatible = "google,bldr_log";
-		reg = <0x0 0xfd800000 0x80000>, <0x0 0xfd880000 0x80000>;
+		reg = <0x0 0xfd804000 0x80000>, <0x0 0xfd880000 0x80000>;
 		reg-names = "bl_log", "bl_old_log";
 		memory-region = <&bldr_log_reserved>;
 	};
@@ -26,16 +26,16 @@
 
 		ect_binary: ect_binary {
 			compatible = "exynos,ect_rmem";
-			reg = <0x0 0x90000000 0x0003A000>;
+			reg = <0x0 0x90000000 0x0003C000>;
 		};
 
 		gsa_reserved_protected: gsa@0x90200000 {
-			reg = <0x0 0x90200000 0x3FF000>;
+			reg = <0x0 0x90200000 0x400000>;
 			no-map;
 		};
 
-		gsa_reserved_log: gsa@0x905FF000 {
-			reg = <0x0 0x905FF000 0x1000>;
+		gsa_reserved_log: gsa@0x90600000 {
+			reg = <0x0 0x90600000 0x4000>;
 			no-map;
 		};
 
@@ -75,24 +75,24 @@
 		};
 
 		dss_log_reserved: dss_log_reserved@fd3f0000 {
-			reg = <0 0xfd3f0000 0x0000e000>;
+			reg = <0 0xfd3f0000 0x00010000>;
 			no-map;
 		};
 
-		debug_kinfo_reserved: debug_kinfo_reserved@fd3fe000 {
-			reg = <0 0xfd3fe000 0x00001000>;
+		debug_kinfo_reserved: debug_kinfo_reserved@fd400000 {
+			reg = <0 0xfd400000 0x00004000>;
 			no-map;
 		};
 
-		ramoops_mem@fd3ff000 {
+		ramoops_mem@fd404000 {
 			compatible = "ramoops";
-			reg = <0 0xfd3ff000 0x400000>;
+			reg = <0 0xfd404000 0x400000>;
 			console-size = <0x200000>;
 			pmsg-size = <0x200000>;
 		};
 
-		bldr_log_reserved: bldr_log_reserved@fd800000 {
-			reg = <0 0xfd800000 0x00100000>;
+		bldr_log_reserved: bldr_log_reserved@fd804000 {
+			reg = <0 0xfd804000 0x00100000>;
 			no-map;
 		};
 
@@ -104,7 +104,7 @@
 
 		cp_msi_rmem: cp_msi_rmem {
 			compatible = "exynos,modem_if";
-			reg = <0x0 0xF6200000 0x00001000>;
+			reg = <0x0 0xF6200000 0x00004000>;
 			rmem_index = <1>;
 		};
 
@@ -116,7 +116,7 @@
 
 		cp_aoc_rmem: cp_aoc_rmem {
 			compatible = "exynos,modem_if";
-			reg = <0x0 0x197FD000 0x00003000>;
+			reg = <0x0 0x19800000 0x00004000>;
 			rmem_index = <3>;
 		};
 
