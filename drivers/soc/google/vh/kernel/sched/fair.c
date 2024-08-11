@@ -36,8 +36,6 @@ extern unsigned int vendor_sched_util_post_init_scale;
 extern bool vendor_sched_npi_packing;
 extern bool vendor_sched_boost_adpf_prio;
 
-extern struct cpumask cpu_skip_mask;
-
 static unsigned int early_boot_boost_uclamp_min = 563;
 module_param(early_boot_boost_uclamp_min, uint, 0644);
 
@@ -563,6 +561,11 @@ static inline const cpumask_t *get_preferred_idle_mask(struct task_struct *p)
 	} else {
 		return &vg[vendor_group].preferred_idle_mask_low;
 	}
+}
+
+static inline cpumask_t *get_group_cfs_skip_mask(struct task_struct *p)
+{
+	return &vg[get_vendor_group(p)].group_cfs_skip_mask;
 }
 
 void init_vendor_group_data(void)
@@ -1514,7 +1517,7 @@ int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 		  unimportant_fit = { CPU_BITS_NONE }, unimportant_unfit = { CPU_BITS_NONE },
 		  max_spare_cap = { CPU_BITS_NONE }, packing = { CPU_BITS_NONE },
 		  idle_unpreferred = { CPU_BITS_NONE }, max_spare_cap_running_rt = { CPU_BITS_NONE },
-		  candidates = { CPU_BITS_NONE };
+		  candidates = { CPU_BITS_NONE }, candidates_temp = { CPU_BITS_NONE };
 	int i, weight, best_energy_cpu = -1, this_cpu = smp_processor_id();
 	long cur_energy, best_energy = LONG_MAX;
 	unsigned long p_util_min = uclamp_is_used() ? uclamp_eff_value_pixel_mod(p, UCLAMP_MIN) : 0;
@@ -1568,6 +1571,9 @@ int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 				break;
 
 			if (!cpu_active(i))
+				continue;
+
+			if (cpumask_test_cpu(i, get_group_cfs_skip_mask(p)))
 				continue;
 
 			capacity = capacity_of(i);
@@ -1915,6 +1921,10 @@ int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 			cpumask_copy(&candidates, &max_spare_cap);
 		}
 	}
+
+	cpumask_andnot(&candidates_temp, &candidates, get_group_cfs_skip_mask(p));
+	if (!cpumask_empty(&candidates_temp))
+		cpumask_copy(&candidates, &candidates_temp);
 
 	weight = cpumask_weight(&candidates);
 	best_energy_cpu = most_spare_cap_cpu != -1 ? most_spare_cap_cpu: least_loaded_cpu;
@@ -2429,17 +2439,16 @@ void rvh_select_task_rq_fair_pixel_mod(void *data, struct task_struct *p, int pr
 	set_prefer_high_cap(p, sync && cpu >= pixel_cluster_start_cpu[1]);
 
 	if (sync && cpu_rq(cpu)->nr_running == 1 && cpumask_test_cpu(cpu, p->cpus_ptr) &&
-	     cpu_is_in_target_set(p, cpu) && task_fits_capacity(p, cpu) &&
-	     !cpumask_test_cpu(cpu, &cpu_skip_mask)) {
+	     cpu_is_in_target_set(p, cpu) && task_fits_capacity(p, cpu)) {
 		*target_cpu = cpu;
 		sync_wakeup = true;
 		goto out;
 	}
 
 	/* prefer prev cpu */
-	if (cpu_active(prev_cpu) && cpu_is_idle(prev_cpu) &&
-	    task_fits_capacity(p, prev_cpu) && check_preferred_idle_mask(p, prev_cpu) &&
-	    !cpumask_test_cpu(prev_cpu, &cpu_skip_mask)) {
+	if (cpu_active(prev_cpu) && cpu_is_idle(prev_cpu) && task_fits_capacity(p, prev_cpu) &&
+	    cpumask_test_cpu(prev_cpu, p->cpus_ptr) && check_preferred_idle_mask(p, prev_cpu) &&
+	    !cpumask_test_cpu(prev_cpu, get_group_cfs_skip_mask(p))) {
 
 		struct cpuidle_state *idle_state;
 		unsigned int exit_lat = UINT_MAX;
@@ -2555,6 +2564,12 @@ static struct task_struct *detach_important_task(struct rq *src_rq, int dst_cpu)
 		if (!is_ui && !is_boost)
 			continue;
 
+		/*
+		 * Do not pull tasks in skip mask unless it is ADPF task.
+		 */
+		if(!is_ui)
+			continue;
+
 		if (task_fits_capacity(p, dst_cpu)) {
 			if (!task_fits_capacity(p, src_rq->cpu)) {
 				// if task is fit for new cpu but not old cpu
@@ -2637,12 +2652,6 @@ void sched_newidle_balance_pixel_mod(void *data, struct rq *this_rq, struct rq_f
 	 * Do not pull tasks towards !active CPUs...
 	 */
 	if (!cpu_active(this_cpu))
-		return;
-
-	/*
-	 * Do not pull tasks in skip mask.
-	 */
-	if(cpumask_test_cpu(this_cpu, &cpu_skip_mask))
 		return;
 
 	/*
@@ -2759,12 +2768,10 @@ void rvh_can_migrate_task_pixel_mod(void *data, struct task_struct *mp,
 	if (!get_prefer_idle(mp))
 		return;
 
-	if (cpumask_test_cpu(dst_cpu, &cpu_skip_mask)) {
-		*can_migrate = 0;
-		return;
-	}
-
 	if (atomic_read(&vrq->num_adpf_tasks))
+		*can_migrate = 0;
+
+	if (cpumask_test_cpu(dst_cpu, get_group_cfs_skip_mask(mp)))
 		*can_migrate = 0;
 }
 
